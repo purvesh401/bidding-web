@@ -74,8 +74,8 @@ A production-ready full-stack web application for managing and participating in 
 
 1. **Clone Repository**
    ```bash
-   git clone https://github.com/Hitraj1601/bidding-web2.git
-   cd bidding-web2
+   git clone https://github.com/purvesh401/bidding-web
+   cd bidding-web
    ```
 
 2. **Backend Setup**
@@ -145,7 +145,7 @@ A production-ready full-stack web application for managing and participating in 
 ## 📂 Project Structure
 
 ```
-bidding-web2/
+bidding-web/
 ├── client/                          # React + Vite frontend
 │   ├── public/
 │   │   └── index.html              # HTML template
@@ -445,9 +445,9 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 👨‍💻 Author
 
-**Hitraj1601**
-- GitHub: [@Hitraj1601](https://github.com/Hitraj1601)
-- Repository: [bidding-web2](https://github.com/Hitraj1601/bidding-web2)
+**Purvesh**
+- GitHub: [@purvesh401](https://github.com/purvesh401)
+- Repository: [bidding-web](https://github.com/purvesh401/bidding-web)
 
 ## 🙏 Acknowledgments
 
@@ -460,4 +460,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Built with ❤️ by Hitraj1601**
+**Built with ❤️ by Purvesh**
