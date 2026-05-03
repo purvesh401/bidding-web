@@ -88,106 +88,51 @@ const ItemDetailPage = () => {
   }, [itemId, navigate]);
 
   useEffect(() => {
-    if (!socket || !itemId) {
-      console.log('⚠️ Socket listener setup blocked:', { hasSocket: !!socket, itemId });
+    if (!socket || !isConnected || !itemId) {
       return;
     }
 
-    console.log('🔌 Registering socket listeners for item:', itemId, 'Socket connected:', socket.connected, 'Socket ID:', socket.id);
-    
-    // Join auction room (will work even if socket not fully connected yet - socket.io queues it)
-    socket.emit('join-auction-room', { itemId, userId: authUser?._id || null });
+    socket.emit('join-auction-room', {
+      itemId,
+      userId: authUser?._id || null
+    });
 
     const handleNewBidPlaced = (payload) => {
-      console.log('📨 Received new-bid-placed:', payload);
-      console.log('   Current itemId:', itemId, 'Payload itemId:', payload.itemId, 'Match:', payload.itemId === itemId);
-      
-      // Only process if this bid is for the current item
-      if (payload.itemId !== itemId) {
-        console.log('   ❌ Ignoring - different item');
-        return;
+      setAuctionItem((previous) =>
+        previous
+          ? {
+              ...previous,
+              currentPrice: payload.newPrice,
+              totalBids: payload.totalBids,
+              bidIncrement: payload.bidIncrement,
+              highestBidder: {
+                _id: payload.bidderId,
+                username: payload.bidderUsername
+              },
+              updatedAt: payload.timestamp
+            }
+          : previous
+      );
+
+      setBidHistory((previousHistory) => [
+        {
+          _id: payload.bidId,
+          bidderId: { username: payload.bidderUsername },
+          bidAmount: payload.newPrice,
+          timestamp: payload.timestamp
+        },
+        ...previousHistory
+      ]);
+
+      if (authUser?.username !== payload.bidderUsername) {
+        toast.info(`New bid placed by ${payload.bidderUsername}: ${formatCurrency(payload.newPrice)}`);
       }
-      
-      console.log('   ✅ Processing bid update...');
-      
-      // First, check if this bid already exists in history (synchronous check)
-      let shouldProcess = true;
-      setBidHistory((previousHistory) => {
-        // Check by bid ID or by unique combination (amount + username + similar timestamp)
-        const bidExists = previousHistory.some(bid => {
-          const idMatch = bid._id === payload.bidId;
-          const duplicateCheck = (
-            bid.bidAmount === payload.newPrice &&
-            bid.bidderId?.username === payload.bidderUsername &&
-            Math.abs(new Date(bid.timestamp) - new Date(payload.timestamp)) < 5000 // within 5 seconds
-          );
-          return idMatch || duplicateCheck;
-        });
-        
-        if (bidExists) {
-          console.log('   ⚠️ Bid already in history, skipping all updates');
-          shouldProcess = false;
-          return previousHistory; // Skip - already processed
-        }
-        
-        console.log('   ➕ Adding NEW bid to history');
-        
-        // Return new history with the bid added
-        return [
-          {
-            _id: payload.bidId,
-            bidderId: { username: payload.bidderUsername },
-            bidAmount: payload.newPrice,
-            timestamp: payload.timestamp
-          },
-          ...previousHistory
-        ];
-      });
 
-      // Only update if bid was new (not skipped)
-      if (shouldProcess) {
-        // Update auction item state
-        setAuctionItem((previous) => {
-          if (!previous) {
-            console.log('   ⚠️ No previous auction item');
-            return previous;
-          }
-          
-          console.log('   💰 Updating auction item:', {
-            oldPrice: previous.currentPrice,
-            newPrice: payload.newPrice,
-            oldBidder: previous.highestBidder?.username,
-            newBidder: payload.bidderUsername
-          });
-          
-          return {
-            ...previous,
-            currentPrice: payload.newPrice,
-            totalBids: payload.totalBids,
-            bidIncrement: payload.bidIncrement,
-            highestBidder: {
-              _id: payload.bidderId,
-              username: payload.bidderUsername
-            },
-            updatedAt: payload.timestamp
-          };
-        });
-
-        // Show toast notification only to OTHER users (not the person who bid)
-        // And only if we haven't already shown this specific bid notification
-        if (authUser?.username !== payload.bidderUsername && lastNotifiedBidIdRef.current !== payload.bidId) {
-          console.log('   🔔 Showing toast notification');
-          toast.info(`New bid: ${formatCurrency(payload.newPrice)} by ${payload.bidderUsername}`);
-          lastNotifiedBidIdRef.current = payload.bidId;
-        } else {
-          console.log('   🔇 Skipping toast:', authUser?.username === payload.bidderUsername ? 'own bid' : 'already notified');
-        }
-
-        setBidAmountInput(String(payload.newPrice + payload.bidIncrement));
-      }
+  setBidAmountInput(String(payload.newPrice + payload.bidIncrement));
     };
 
     const handleAuctionEnded = (payload) => {
+      console.log('🏁 Received auction-ended event:', payload);
       setAuctionItem((previous) =>
         previous
           ? {
@@ -205,15 +150,17 @@ const ItemDetailPage = () => {
       }
     };
 
+    console.log('Attaching socket event listeners');
     socket.on('new-bid-placed', handleNewBidPlaced);
     socket.on('auction-ended', handleAuctionEnded);
 
     return () => {
+      console.log('Cleaning up socket listeners and leaving room');
       socket.off('new-bid-placed', handleNewBidPlaced);
       socket.off('auction-ended', handleAuctionEnded);
       socket.emit('leave-auction-room', itemId);
     };
-  }, [socket, itemId]);
+  }, [socket, isConnected, itemId, authUser, auctionItem?.bidIncrement, hasShownEndNotification]);
 
   const minimumBid = useMemo(() => {
     if (!auctionItem) {
